@@ -1,0 +1,41 @@
+# Pipeline
+workflow-aggregator
+pipeline-stage-view
+pipeline-graph-analysis
+
+# Git & SCM
+git
+github
+gitlab-plugin
+
+# Maven
+maven-plugin
+
+# Credentials
+credentials
+credentials-binding
+plain-credentials
+
+# SSH
+ssh-agent
+publish-over-ssh
+ssh-credentials
+
+# Docker
+docker-workflow
+docker-plugin
+
+# Użytkownicy i bezpieczeństwo
+role-strategy
+matrix-auth
+
+# Agenci
+swarm
+
+# Użyteczne
+build-timeout
+timestamper
+ws-cleanup
+ant
+email-ext
+mailer

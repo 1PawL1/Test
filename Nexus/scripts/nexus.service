@@ -1,0 +1,17 @@
+[Unit]
+Description=Nexus Repository Manager
+After=network.target
+
+[Service]
+Type=forking
+LimitNOFILE=65536
+ExecStart=/opt/nexus/nexus3/bin/nexus start
+ExecStop=/opt/nexus/nexus3/bin/nexus stop
+User=nexus
+Group=nexus
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

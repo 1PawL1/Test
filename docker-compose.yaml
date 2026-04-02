@@ -1,0 +1,168 @@
+networks:
+  cicd-net:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.10.0.0/24
+          gateway: 10.10.0.1
+
+volumes:
+  nexus-data:
+    driver: local
+  jenkins-data:        # persystencja całego JENKINS_HOME
+    driver: local
+  jenkins-agent-data:
+    driver: local
+
+services:
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  nexus:
+    build:
+      context: ./Nexus/scripts
+      dockerfile: Dockerfile
+    container_name: nexus
+    hostname: nexus
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - seccomp:unconfined
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+    volumes:
+      - nexus-data:/nexus-data
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    ports:
+      - "8081:8081"
+    networks:
+      cicd-net:
+        ipv4_address: 10.10.0.10
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8081/service/rest/v1/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  test:
+    build:
+      context: ./Test
+      dockerfile: Dockerfile
+    container_name: tomcat-test
+    hostname: test
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - seccomp:unconfined
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    ports:
+      - "8080:8080"
+    networks:
+      cicd-net:
+        ipv4_address: 10.10.0.20
+    depends_on:
+      nexus:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  prod:
+    build:
+      context: ./Prod
+      dockerfile: Dockerfile
+    container_name: tomcat-prod
+    hostname: prod
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - seccomp:unconfined
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    ports:
+      - "8082:8080"
+    networks:
+      cicd-net:
+        ipv4_address: 10.10.0.30
+    depends_on:
+      nexus:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  jenkins:
+    build:
+      context: ./Jenkins
+      dockerfile: Dockerfile
+    container_name: jenkins
+    hostname: jenkins
+    environment:
+      - JENKINS_HOME=/var/jenkins_home
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8085:8080"    # ← POPRAWKA: host:kontener → 8085:8080
+      - "50000:50000"
+    networks:
+      cicd-net:
+        ipv4_address: 10.10.0.40
+    depends_on:
+      nexus:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/login"]  # ← wewnętrzny 8080
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  jenkins-agent:
+    image: jenkins/inbound-agent:latest-jdk21
+    container_name: jenkins-agent
+    hostname: jenkins-agent
+    environment:
+      - JENKINS_URL=http://jenkins:8080   # ← POPRAWKA: komunikacja wewnętrzna = 8080
+      - JENKINS_AGENT_NAME=permanent-agent
+      - JENKINS_SECRET=${JENKINS_AGENT_SECRET}
+      - JENKINS_AGENT_WORKDIR=/home/jenkins/agent
+      - JENKINS_WEB_SOCKET=true
+    volumes:
+      - jenkins-agent-data:/home/jenkins/agent
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      cicd-net:
+        ipv4_address: 10.10.0.41
+    depends_on:
+      jenkins:
+        condition: service_healthy
+    restart: unless-stopped

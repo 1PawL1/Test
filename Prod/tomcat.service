@@ -1,0 +1,19 @@
+[Unit]
+Description=Apache Tomcat 10 - PROD
+After=network.target
+
+[Service]
+Type=forking
+Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+Environment=CATALINA_HOME=/opt/tomcat
+Environment=JAVA_OPTS=-Xms512m -Xmx1024m -server
+Environment=CATALINA_PID=/opt/tomcat/temp/tomcat.pid
+ExecStart=/opt/tomcat/bin/startup.sh
+ExecStop=/opt/tomcat/bin/shutdown.sh
+User=tomcat
+Group=tomcat
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

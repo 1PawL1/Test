@@ -1,0 +1,14 @@
+[Unit]
+Description=Nexus Initial Configuration
+After=nexus.service
+Requires=nexus.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/bash -c 'until curl -sf http://localhost:8081/service/rest/v1/status/writable > /dev/null; do sleep 10; done'
+ExecStart=/opt/nexus/init-nexus.sh
+RemainAfterExit=yes
+User=root
+
+[Install]
+WantedBy=multi-user.target
